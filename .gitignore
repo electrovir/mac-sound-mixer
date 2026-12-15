@@ -1,0 +1,4 @@
+.build/
+dist/
+.not-committed/
+.swiftpm/
