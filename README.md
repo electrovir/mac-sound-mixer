@@ -13,15 +13,19 @@ A macOS menu bar app for per-app volume, per-app output devices, and equalizers.
 
 Helper processes are grouped under their app (Chrome's helpers count as Chrome, WebKit's audio process counts as the Safari or app that opened it), and `avconferenced` is shown as FaceTime.
 
-## Install
-
-1. Download `Mac-Sound-Mixer.zip` from the [latest release](https://github.com/electrovir/mac-sound-mixer/releases/latest), and unzip it.
-2. Move `Mac Sound Mixer.app` to `/Applications`.
-3. Open it. The app isn't notarized by Apple, so macOS refuses the first time. Click Done.
-4. Open System Settings → Privacy & Security, scroll down, and click Open Anyway next to Mac Sound Mixer.
-5. Allow the System Audio Recording permission when the app asks.
+## Install and set up
 
 Requires macOS 15 or later, on Apple silicon or Intel.
+
+1. Download `Mac-Sound-Mixer.zip` from the [latest release](https://github.com/electrovir/mac-sound-mixer/releases/latest), and unzip it if your browser didn't already.
+2. Move `Mac Sound Mixer.app` to `/Applications`.
+3. Open it. The app isn't notarized by Apple, so macOS refuses the first time. Click Done.
+4. Open System Settings → Privacy & Security, scroll down, click Open Anyway next to Mac Sound Mixer, and confirm.
+5. The app has no window or Dock icon. It adds a speaker icon to the menu bar, next to the clock. Click it to open the mixer.
+6. Allow the System Audio Recording permission when macOS asks. If you missed the prompt, click Allow in the yellow banner at the top of the mixer. If you denied it, click Open System Settings in that banner and turn on Mac Sound Mixer under Screen & System Audio Recording.
+7. Turn on Launch at login at the bottom of the mixer to keep it running after a restart.
+
+To uninstall, click Quit in the mixer and move the app to the Trash. Every app plays normally again as soon as the mixer quits.
 
 ## How it works
 
