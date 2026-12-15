@@ -17,11 +17,7 @@ jobs:
         steps:
             - uses: actions/checkout@v4
             - run: swift test
-            - run: |
-                  if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-                      export VERSION="${GITHUB_REF_NAME#v}"
-                  fi
-                  ./scripts/build.sh
+            - run: ./scripts/build.sh
             # ditto keeps the app's code signature intact; zip does not.
             - run: ditto -c -k --keepParent "dist/Mac Sound Mixer.app" "dist/Mac-Sound-Mixer.zip"
             - uses: actions/upload-artifact@v4

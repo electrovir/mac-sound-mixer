@@ -4,6 +4,8 @@
 <dict>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
+	<key>CFBundleDisplayName</key>
+	<string>Mac Sound Mixer</string>
 	<key>CFBundleExecutable</key>
 	<string>MacSoundMixer</string>
 	<key>CFBundleIdentifier</key>
@@ -11,8 +13,6 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>Mac Sound Mixer</string>
-	<key>CFBundleDisplayName</key>
 	<string>Mac Sound Mixer</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>

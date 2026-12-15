@@ -39,6 +39,7 @@ Requires macOS 15 and Xcode 16 or later.
 ./scripts/build.sh          # release build at dist/Mac Sound Mixer.app
 ./scripts/build.sh debug
 swift test
+./scripts/publish.sh        # test, bump the version, push, and let GitHub Actions publish a release
 ```
 
 The build is signed ad hoc. An ad-hoc signature changes with every build, so macOS may ask for the System Audio Recording permission again after a rebuild (System Settings → Privacy & Security → Screen & System Audio Recording).
