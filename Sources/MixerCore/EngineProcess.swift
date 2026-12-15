@@ -90,8 +90,11 @@ public final class EngineProcess: @unchecked Sendable {
         process.standardInput = inputPipe
         process.standardOutput = outputPipe
         process.terminationHandler = { [weak self] ended in
-            self?.queue.async {
-                self?.handleExit(of: ended)
+            guard let self else {
+                return
+            }
+            queue.async {
+                self.handleExit(of: ended)
             }
         }
         do {
