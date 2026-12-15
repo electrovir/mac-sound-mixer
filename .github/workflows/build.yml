@@ -1,0 +1,44 @@
+name: build
+
+on:
+    push:
+        branches:
+            - '**'
+        tags:
+            - 'v*'
+    pull_request:
+
+permissions:
+    contents: read
+
+jobs:
+    build:
+        runs-on: macos-15
+        steps:
+            - uses: actions/checkout@v4
+            - run: swift test
+            - run: |
+                  if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+                      export VERSION="${GITHUB_REF_NAME#v}"
+                  fi
+                  ./scripts/build.sh
+            # ditto keeps the app's code signature intact; zip does not.
+            - run: ditto -c -k --keepParent "dist/Mac Sound Mixer.app" "dist/Mac-Sound-Mixer.zip"
+            - uses: actions/upload-artifact@v4
+              with:
+                  name: Mac-Sound-Mixer
+                  path: dist/Mac-Sound-Mixer.zip
+
+    release:
+        if: startsWith(github.ref, 'refs/tags/v')
+        needs: build
+        runs-on: ubuntu-latest
+        permissions:
+            contents: write
+        steps:
+            - uses: actions/download-artifact@v4
+              with:
+                  name: Mac-Sound-Mixer
+            - run: gh release create "$GITHUB_REF_NAME" Mac-Sound-Mixer.zip --repo "$GITHUB_REPOSITORY" --generate-notes
+              env:
+                  GH_TOKEN: ${{ github.token }}
