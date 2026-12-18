@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+    <defs>
+        <linearGradient id="rim" x2="0" y2="1">
+            <stop stop-color="#00004d"/>
+            <stop offset=".36" stop-color="#000c94"/>
+            <stop offset=".7" stop-color="#124e91"/>
+            <stop offset="1" stop-color="#535353"/>
+        </linearGradient>
+        <linearGradient id="gel" x2="0" y2="1">
+            <stop stop-color="#00006e"/>
+            <stop offset=".12" stop-color="#001eaa"/>
+            <stop offset=".34" stop-color="#0064d0"/>
+            <stop offset=".55" stop-color="#4b9be9"/>
+            <stop offset=".8" stop-color="#7fbfff"/>
+            <stop offset="1" stop-color="#95dbff"/>
+        </linearGradient>
+        <linearGradient id="sides">
+            <stop stop-color="#00148d" stop-opacity=".58"/>
+            <stop offset=".09" stop-color="#0055ff" stop-opacity=".12"/>
+            <stop offset=".27" stop-color="#c3ebff" stop-opacity=".1"/>
+            <stop offset=".73" stop-color="#c3ebff" stop-opacity=".1"/>
+            <stop offset=".91" stop-color="#0055ff" stop-opacity=".12"/>
+            <stop offset="1" stop-color="#00148d" stop-opacity=".58"/>
+        </linearGradient>
+        <linearGradient id="shine" x2="0" y2="1">
+            <stop stop-color="#fcfdff" stop-opacity=".94"/>
+            <stop offset=".55" stop-color="#e3f4ff" stop-opacity=".6"/>
+            <stop offset="1" stop-color="#d5f0ff" stop-opacity=".48"/>
+        </linearGradient>
+        <rect id="button" x="48" y="228" width="928" height="568" rx="284"/>
+    </defs>
+    <g fill="#141922">
+        <rect x="24" y="223" width="976" height="624" rx="312" opacity=".035"/>
+        <rect x="31" y="227" width="962" height="611" rx="305" opacity=".055"/>
+        <rect x="38" y="234" width="948" height="595" rx="297" opacity=".09"/>
+        <rect x="44" y="241" width="936" height="579" rx="289" opacity=".12"/>
+        <use href="#button" y="16" opacity=".12"/>
+    </g>
+    <use href="#button" fill="url(#rim)"/>
+    <rect x="59" y="240" width="906" height="544" rx="272" fill="url(#gel)"/>
+    <rect x="59" y="240" width="906" height="544" rx="272" fill="url(#sides)"/>
+    <path fill="url(#shine)" d="M333 254H691C800 254 892 340 892 392Q892 446 820 446H204Q132 446 132 392C132 340 224 254 333 254Z"/>
+    <g transform="translate(78 102.4) scale(.8)">
+        <path d="M252 398h86l153-129c23-19 57-3 57 27v432c0 30-34 46-57 27L338 626h-86a40 40 0 0 1-40-40V438a40 40 0 0 1 40-40Z"/>
+        <path fill="none" stroke="black" stroke-width="80" stroke-linecap="round" d="M702 412a150 150 0 0 1 0 200M794 321a280 280 0 0 1 0 382"/>
+    </g>
+</svg>

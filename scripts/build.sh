@@ -18,6 +18,8 @@ rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$binary" "$app/Contents/MacOS/MacSoundMixer"
 cp Resources/Info.plist "$app/Contents/Info.plist"
+icon="$(plutil -extract CFBundleIconFile raw "$app/Contents/Info.plist")"
+cp "Resources/$icon" "$app/Contents/Resources/"
 
 codesign --force --sign - "$app"
 echo "Built $app"
