@@ -27,6 +27,17 @@ Requires macOS 15 or later, on Apple silicon or Intel.
 
 To uninstall, click Quit in the mixer and move the app to the Trash. Every app plays normally again as soon as the mixer quits.
 
+## Update
+
+Mac Sound Mixer doesn't check for updates or install them automatically.
+
+1. Download `Mac-Sound-Mixer.zip` from the [latest release](https://github.com/electrovir/mac-sound-mixer/releases/latest) and unzip it if needed.
+2. Click Quit in the mixer.
+3. Drag the new `Mac Sound Mixer.app` into `/Applications` and choose Replace.
+4. Open the app again. If macOS blocks it, follow the [setup instructions](#install-and-set-up) above.
+
+Your mixer settings should carry over. macOS may ask for System Audio Recording permission again.
+
 ## How it works
 
 An app you haven't changed is never touched. Once you change an app's volume or device, the mixer creates a private tap on that app's processes. The tap mutes the app at its source and hands its audio to a private aggregate device on the chosen output, where its volume and the all-audio equalizer are applied. Once tapped, an app keeps its tap until it goes quiet, even if you set it back to default, because each switch between the app's own path and the tap's path can click. Drift compensation on the aggregate keeps an app in sync when its device runs on a different clock from the system output.
