@@ -55,11 +55,12 @@ done
 
 swift test
 
+pushedRef="$(git for-each-ref --contains HEAD --count=1 --format='%(refname)' refs/remotes/)"
 echo "Publishing version $version..."
 plutil -replace CFBundleShortVersionString -string "$version" "$plist"
 if [[ -n "$(git status --porcelain)" ]]; then
     # Amending a commit that is already pushed would need a force push.
-    if git merge-base --is-ancestor HEAD '@{upstream}' 2>/dev/null; then
+    if [[ -n "$pushedRef" ]]; then
         git commit --all --message "[dev] v$version"
     else
         git commit --all --amend --no-edit
