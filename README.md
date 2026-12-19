@@ -2,6 +2,8 @@
 
 A macOS menu bar app for per-app volume, per-app output devices, and equalizers. It installs no audio driver: it uses Core Audio process taps (macOS 14.4 and later), so if it quits or crashes, every app goes back to playing normally on its own.
 
+<img src="docs/mixer.png" width="632" alt="Mac Sound Mixer showing the 10-band equalizer, Music routed to AirPods Pro, Safari using the system output, and Podcasts muted.">
+
 ## Features
 
 - Volume and mute for each app.
