@@ -3,6 +3,18 @@ import Testing
 @testable import MixerCore
 
 struct AppIdentityTests {
+    @Test func webKitUsesTheInstalledWebApp() throws {
+        let bytes = Array("\u{3}\0\0\0/host\0\0Web App\0--bundlepath\0/Nowhere/My Music.app\0".utf8)
+        let path = try #require(AppIdentityResolver.webAppBundlePath(bytes[...]))
+        let identity = AppIdentityResolver.resolve(path: "/WebKit.GPU.xpc/Contents/MacOS/GPU", responsiblePath: path)
+        #expect(identity == AppIdentity(key: "app:/Nowhere/My Music.app", name: "My Music", bundlePath: "/Nowhere/My Music.app"))
+    }
+
+    @Test func webAppIgnoresArgumentsOutsideArgv() {
+        let bytes = Array("\u{3}\0\0\0/host\0\0Web App\0--other\0value\0--bundlepath\0/Nowhere/Other.app\0".utf8)
+        #expect(AppIdentityResolver.webAppBundlePath(bytes[...]) == nil)
+    }
+
     @Test func helperProcessesBelongToTheirApp() {
         let identity = AppIdentityResolver.resolve(
             path: "/Applications/Safari.app/Contents/Frameworks/Helper.app/Contents/MacOS/Helper",

@@ -17,8 +17,8 @@ public struct AppIdentity: Codable, Hashable, Sendable {
     }
 }
 
-/// Resolves processes to `AppIdentity` using only the process's executable path and the kernel's
-/// "responsible process". It deliberately avoids `NSWorkspace.runningApplications` and
+/// Resolves processes to `AppIdentity` using kernel process information.
+/// It deliberately avoids `NSWorkspace.runningApplications` and
 /// `NSRunningApplication`: their bookkeeping of launching and quitting apps is where SoundSource
 /// crashes when many processes quit together.
 public enum AppIdentityResolver {
@@ -53,7 +53,7 @@ public enum AppIdentityResolver {
 
     /// Returns `nil` when the process is already gone.
     public static func resolve(pid: pid_t) -> AppIdentity? {
-        guard let path = executablePath(pid: pid) else {
+        guard let path = identityPath(pid: pid) else {
             return nil
         }
         return resolve(path: path, responsiblePath: responsiblePath(pid: pid))
@@ -88,14 +88,55 @@ public enum AppIdentityResolver {
         guard owner > 0, owner != pid else {
             return nil
         }
-        return executablePath(pid: owner)
+        return identityPath(pid: owner)
+    }
+
+    private static func identityPath(pid: pid_t) -> String? {
+        guard let path = executablePath(pid: pid) else {
+            return nil
+        }
+        guard path.hasSuffix("/System/Library/CoreServices/Web App.app/Contents/MacOS/Web App") else {
+            return path
+        }
+        var query = [CTL_KERN, KERN_PROCARGS2, pid]
+        var size = 0
+        guard sysctl(&query, 3, nil, &size, nil, 0) == 0, size > 0 else {
+            return path
+        }
+        var bytes = [UInt8](repeating: 0, count: size)
+        guard sysctl(&query, 3, &bytes, &size, nil, 0) == 0,
+              let bundlePath = webAppBundlePath(bytes.prefix(size)),
+              Bundle(path: bundlePath)?.bundleIdentifier?.hasPrefix("com.apple.Safari.WebApp.") == true
+        else {
+            return path
+        }
+        return bundlePath
+    }
+
+    static func webAppBundlePath(_ bytes: ArraySlice<UInt8>) -> String? {
+        /** KERN_PROCARGS2 stores argc, the executable path and padding, then argv and the environment. */
+        guard bytes.count > MemoryLayout<Int32>.size else {
+            return nil
+        }
+        let count = bytes.withUnsafeBytes { Int($0.loadUnaligned(as: Int32.self)) }
+        guard count >= 3 else { return nil }
+        let arguments = bytes.dropFirst(MemoryLayout<Int32>.size)
+            .drop(while: { $0 != 0 }).drop(while: { $0 == 0 })
+            .split(separator: 0, maxSplits: count, omittingEmptySubsequences: false)
+            .dropLast()
+        guard let option = arguments.firstIndex(where: { $0.elementsEqual("--bundlepath".utf8) }),
+              option + 1 < arguments.endIndex else {
+            return nil
+        }
+        let path = String(decoding: arguments[option + 1], as: UTF8.self)
+        return path.hasPrefix("/") && path.hasSuffix(".app") ? path : nil
     }
 
     /// `/Applications/Google Chrome.app/Contents/Frameworks/…/Google Chrome Helper.app/…` →
     /// `/Applications/Google Chrome.app`.
     static func outermostAppBundle(of path: String) -> String? {
         guard let range = path.range(of: ".app/") else {
-            return nil
+            return path.hasSuffix(".app") ? path : nil
         }
         return String(path[path.startIndex..<range.lowerBound]) + ".app"
     }
