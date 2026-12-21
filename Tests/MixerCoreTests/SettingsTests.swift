@@ -33,7 +33,8 @@ struct SettingsTests {
         let settings = MixerSettings(
             apps: ["music": AppSettings(volume: 0.5, isMuted: true, outputDeviceUID: "headphones")],
             masterEqualizer: EqualizerSettings(isEnabled: true, bandGains: [3, -2]),
-            pinnedApps: [AppIdentity(key: "music", name: "Music", bundlePath: "/System/Applications/Music.app")]
+            pinnedApps: [AppIdentity(key: "music", name: "Music", bundlePath: "/System/Applications/Music.app")],
+            soundEffectsFollowOutput: true
         )
         settings.save(to: defaults)
         #expect(MixerSettings.load(from: defaults) == settings)

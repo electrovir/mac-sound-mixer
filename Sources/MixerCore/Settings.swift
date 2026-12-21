@@ -45,15 +45,18 @@ public struct MixerSettings: Codable, Equatable, Sendable {
     public var masterEqualizer: EqualizerSettings
     /// Listed even while they play nothing or aren't running.
     public var pinnedApps: [AppIdentity]
+    public var soundEffectsFollowOutput: Bool
 
     public init(
         apps: [String: AppSettings] = [:],
         masterEqualizer: EqualizerSettings = .flat,
-        pinnedApps: [AppIdentity] = []
+        pinnedApps: [AppIdentity] = [],
+        soundEffectsFollowOutput: Bool = false
     ) {
         self.apps = apps
         self.masterEqualizer = masterEqualizer
         self.pinnedApps = pinnedApps
+        self.soundEffectsFollowOutput = soundEffectsFollowOutput
     }
 
     public init(from decoder: any Decoder) throws {
@@ -61,7 +64,8 @@ public struct MixerSettings: Codable, Equatable, Sendable {
         self.init(
             apps: try container.decodeIfPresent([String: AppSettings].self, forKey: .apps) ?? [:],
             masterEqualizer: try container.decodeIfPresent(EqualizerSettings.self, forKey: .masterEqualizer) ?? .flat,
-            pinnedApps: try container.decodeIfPresent([AppIdentity].self, forKey: .pinnedApps) ?? []
+            pinnedApps: try container.decodeIfPresent([AppIdentity].self, forKey: .pinnedApps) ?? [],
+            soundEffectsFollowOutput: try container.decodeIfPresent(Bool.self, forKey: .soundEffectsFollowOutput) ?? false
         )
     }
 

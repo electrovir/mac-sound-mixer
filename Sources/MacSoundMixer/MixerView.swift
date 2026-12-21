@@ -210,16 +210,25 @@ private struct DeviceRow: View {
                 }
             }
         } device: {
-            Picker(role.label, selection: Binding(
+            Picker(role.label, selection: Binding<String?>(
                 get: {
-                    mixer.defaultUIDs[role] ?? ""
+                    if role == .soundEffects && mixer.settings.soundEffectsFollowOutput {
+                        return ""
+                    }
+                    return mixer.defaultUIDs[role]
                 },
-                set: {
-                    mixer.setDefaultDevice(role, uid: $0)
+                set: { uid in
+                    if let uid {
+                        mixer.setDefaultDevice(role, uid: uid.isEmpty ? nil : uid)
+                    }
                 }
             )) {
+                if role == .soundEffects {
+                    Text("System output").tag("")
+                    Divider()
+                }
                 if mixer.defaultUIDs[role] == nil {
-                    Text("None").tag("")
+                    Text("None").tag(nil as String?).disabled(true)
                 }
                 ForEach(devices) { device in
                     DeviceLabel(device: device).tag(device.uid)

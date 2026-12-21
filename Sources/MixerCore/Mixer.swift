@@ -12,6 +12,22 @@ struct AudioScan: Sendable {
     var volumes: [DefaultDeviceRole: DeviceVolume] = [:]
 }
 
+struct SoundEffectsRouting {
+    private var lastAttempt: (uid: String, date: Date)?
+
+    mutating func nextTarget(for scan: AudioScan, followOutput: Bool, now: Date) -> String? {
+        guard followOutput, let output = scan.defaultUIDs[.output], output != scan.defaultUIDs[.soundEffects] else {
+            lastAttempt = nil
+            return nil
+        }
+        if let lastAttempt, lastAttempt.uid == output, now.timeIntervalSince(lastAttempt.date) < 5 {
+            return nil
+        }
+        lastAttempt = (output, now)
+        return output
+    }
+}
+
 /// Reads Core Audio off the main thread. Every property read is a round trip to coreaudiod, which
 /// slows down when many processes start and quit at once, so the UI must never wait on it.
 final class AudioScanner: @unchecked Sendable {
@@ -143,6 +159,7 @@ public final class Mixer: ObservableObject {
     private var saveWorkItem: DispatchWorkItem?
     /** A scan that started before the latest device change finished would move the slider back. */
     private var issuedWriteCount = 0
+    private var soundEffectsRouting = SoundEffectsRouting()
     /** Sound effects have no mute of their own, so muting sets their volume to 0. */
     private var alertVolumeBeforeMute: Double = 1
 
@@ -210,7 +227,17 @@ public final class Mixer: ObservableObject {
         settingsChanged()
     }
 
-    public func setDefaultDevice(_ role: DefaultDeviceRole, uid: String) {
+    /// For sound effects, a nil UID follows the default output.
+    public func setDefaultDevice(_ role: DefaultDeviceRole, uid: String?) {
+        if role == .soundEffects, settings.soundEffectsFollowOutput != (uid == nil) {
+            settings.soundEffectsFollowOutput = uid == nil
+            soundEffectsRouting = SoundEffectsRouting()
+            errors[role.rawValue] = nil
+            settingsChanged()
+        }
+        guard let uid else {
+            return
+        }
         writeDevice(role) {
             try AudioDevices.setDefault(role, uid: uid)
         }
@@ -350,8 +377,20 @@ public final class Mixer: ObservableObject {
         if scan.defaultUIDs != defaultUIDs {
             defaultUIDs = scan.defaultUIDs
         }
-        if scan.volumes != deviceVolumes, scan.writeCount == issuedWriteCount {
-            deviceVolumes = scan.volumes
+        if scan.writeCount == issuedWriteCount {
+            if scan.volumes != deviceVolumes {
+                deviceVolumes = scan.volumes
+            }
+            if let target = soundEffectsRouting.nextTarget(for: scan, followOutput: settings.soundEffectsFollowOutput, now: now) {
+                writeDevice(.soundEffects) {
+                    try AudioDevices.setDefault(.soundEffects, uid: target)
+                }
+            } else if settings.soundEffectsFollowOutput,
+                      let output = scan.defaultUIDs[.output],
+                      output == scan.defaultUIDs[.soundEffects],
+                      errors[DefaultDeviceRole.soundEffects.rawValue] != nil {
+                errors[DefaultDeviceRole.soundEffects.rawValue] = nil
+            }
         }
         let visible = AppList.visible(apps: scan.apps, settings: settings, lastPlayed: lastPlayed, now: now)
         if visible != apps {
