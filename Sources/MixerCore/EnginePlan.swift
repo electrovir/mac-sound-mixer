@@ -23,6 +23,9 @@ public enum EnginePlan {
         public var settings: MixerSettings
         public var defaultOutputUID: String?
         public var outputUIDs: Set<String>
+        /// Output devices with no volume of their own, the only ones `MixerSettings.softwareVolumes`
+        /// applies to.
+        public var softwareVolumeUIDs: Set<String>
         /// Per engine key; see `EngineSpec.generation`.
         public var generations: [String: Int]
         /// Apps that keep their engine even with default settings, unless they are in a call.
@@ -36,6 +39,7 @@ public enum EnginePlan {
             settings: MixerSettings,
             defaultOutputUID: String?,
             outputUIDs: Set<String>,
+            softwareVolumeUIDs: Set<String> = [],
             generations: [String: Int],
             keptKeys: Set<String> = []
         ) {
@@ -43,6 +47,7 @@ public enum EnginePlan {
             self.settings = settings
             self.defaultOutputUID = defaultOutputUID
             self.outputUIDs = outputUIDs
+            self.softwareVolumeUIDs = softwareVolumeUIDs
             self.generations = generations
             self.keptKeys = keptKeys
         }
@@ -63,6 +68,10 @@ public enum EnginePlan {
             || targetDeviceUID(for: settings, input: input) != input.defaultOutputUID
     }
 
+    static func softwareVolume(_ deviceUID: String, input: Input) -> VolumeSetting? {
+        input.softwareVolumeUIDs.contains(deviceUID) ? input.settings.softwareVolumes[deviceUID] : nil
+    }
+
     public static func specs(_ input: Input) -> [String: EngineSpec] {
         var result: [String: EngineSpec] = [:]
         let masterEqualizer = input.settings.masterEqualizer.isActive ? input.settings.masterEqualizer : .flat
@@ -78,16 +87,23 @@ public enum EnginePlan {
                 source: .processes(app.pids.sorted()),
                 deviceUID: deviceUID,
                 name: app.identity.name,
-                gain: settings.gain,
+                gain: settings.gain * (softwareVolume(deviceUID, input: input)?.gain ?? 1),
                 equalizer: masterEqualizer,
                 generation: input.generations[app.identity.key] ?? 0
             )
         }
-        if masterEqualizer.isActive, let defaultOutputUID = input.defaultOutputUID {
+        let defaultSoftwareVolume = input.defaultOutputUID.flatMap {
+            softwareVolume($0, input: input)
+        }
+        /** Kept at full volume for the same reason as `Input.keptKeys`. */
+        let isSoftwareVolumeTapped = defaultSoftwareVolume.map {
+            $0.changesVolume || input.keptKeys.contains(masterKey)
+        } ?? false
+        if let defaultOutputUID = input.defaultOutputUID, masterEqualizer.isActive || isSoftwareVolumeTapped {
             /**
              * Apps with their own engine are muted at the source and already get the master EQ
-             * in that engine. Calls are left alone: tapping call audio has silenced calls in
-             * other tap-based mixers (FineTune issue #113).
+             * and software volume in that engine. Calls are left alone: tapping call audio has
+             * silenced calls in other tap-based mixers (FineTune issue #113).
              */
             let excluded = input.apps.filter {
                 result[$0.identity.key] != nil || isCall($0)
@@ -96,7 +112,7 @@ public enum EnginePlan {
                 source: .deviceExcluding(Array(Set(excluded)).sorted()),
                 deviceUID: defaultOutputUID,
                 name: "All audio",
-                gain: 1,
+                gain: defaultSoftwareVolume?.gain ?? 1,
                 equalizer: masterEqualizer,
                 generation: input.generations[masterKey] ?? 0
             )

@@ -9,7 +9,7 @@ struct AudioScan: Sendable {
     var apps: [AudioApp] = []
     var devices: [AudioDevice] = []
     var defaultUIDs: [DefaultDeviceRole: String] = [:]
-    var volumes: [DefaultDeviceRole: DeviceVolume] = [:]
+    var volumes: [DefaultDeviceRole: VolumeSetting] = [:]
 }
 
 struct SoundEffectsRouting {
@@ -127,8 +127,8 @@ public final class Mixer: ObservableObject {
     @Published public private(set) var settings: MixerSettings
     @Published public private(set) var devices: [AudioDevice] = []
     @Published public private(set) var defaultUIDs: [DefaultDeviceRole: String] = [:]
-    /// Volume of the default output and input devices. Missing for a device without its own volume.
-    @Published public private(set) var deviceVolumes: [DefaultDeviceRole: DeviceVolume] = [:]
+    /** Volume of the default output and input devices. Missing for a device without its own volume. */
+    @Published private var deviceVolumes: [DefaultDeviceRole: VolumeSetting] = [:]
     @Published public private(set) var permission = AudioCapturePermission.status()
     /// Volume of alerts and other sound effects, from 0 to 1.
     @Published public private(set) var alertVolume = AlertVolume.get() ?? 1
@@ -243,10 +243,35 @@ public final class Mixer: ObservableObject {
         }
     }
 
+    /// Volume of the default output or input device. An output with no volume of its own, such as
+    /// most displays, gets a software volume that the mixer applies to the audio itself; it doesn't
+    /// reach calls. `nil` for an input with no volume of its own.
+    public func volume(_ role: DefaultDeviceRole) -> VolumeSetting? {
+        if let uid = softwareVolumeUID(role) {
+            return settings.softwareVolumes[uid] ?? VolumeSetting()
+        }
+        return deviceVolumes[role]
+    }
+
+    private func softwareVolumeUID(_ role: DefaultDeviceRole) -> String? {
+        guard role == .output,
+              let uid = defaultUIDs[role],
+              devices.first(where: { $0.uid == uid })?.hasOutputVolume == false
+        else {
+            return nil
+        }
+        return uid
+    }
+
     /// Also unmutes the device.
     public func setDeviceVolume(_ role: DefaultDeviceRole, _ level: Double) {
+        if let uid = softwareVolumeUID(role) {
+            settings.softwareVolumes[uid] = VolumeSetting(level: level)
+            settingsChanged()
+            return
+        }
         let wasMuted = deviceVolumes[role]?.isMuted ?? false
-        deviceVolumes[role] = DeviceVolume(level: level, isMuted: false)
+        deviceVolumes[role] = VolumeSetting(level: level, isMuted: false)
         writeDevice(role) {
             try AudioDevices.setVolume(role, level)
             if wasMuted {
@@ -256,6 +281,11 @@ public final class Mixer: ObservableObject {
     }
 
     public func toggleDeviceMute(_ role: DefaultDeviceRole) {
+        if let uid = softwareVolumeUID(role) {
+            settings.softwareVolumes[uid, default: VolumeSetting()].isMuted.toggle()
+            settingsChanged()
+            return
+        }
         guard let isMuted = deviceVolumes[role]?.isMuted else {
             return
         }
@@ -409,6 +439,7 @@ public final class Mixer: ObservableObject {
             settings: settings,
             defaultOutputUID: scan.defaultUIDs[.output],
             outputUIDs: Set(scan.devices.filter(\.hasOutput).map(\.uid)),
+            softwareVolumeUIDs: Set(scan.devices.filter { $0.hasOutput && !$0.hasOutputVolume }.map(\.uid)),
             generations: generations,
             keptKeys: engineKeys.filter { key in
                 AppList.playedWithin(Self.idleRebuildDelay, key, lastPlayed: lastPlayed, now: now)

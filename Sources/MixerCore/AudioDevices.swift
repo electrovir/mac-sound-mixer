@@ -3,12 +3,6 @@ import CoreAudio
 import Foundation
 
 /// What to draw next to a device's name.
-public struct DeviceVolume: Equatable, Sendable {
-    /// From 0 to 1.
-    public var level: Double
-    public var isMuted: Bool
-}
-
 public enum DeviceIcon: Hashable, Sendable {
     /// An SF Symbol name.
     case symbol(String)
@@ -21,6 +15,8 @@ public struct AudioDevice: Identifiable, Hashable, Sendable {
     public let name: String
     public let hasOutput: Bool
     public let hasInput: Bool
+    /// Whether the menu bar and the volume keys can change its output volume. Most displays can't.
+    public let hasOutputVolume: Bool
     /// `nil` when nothing about the device says what kind it is.
     public let icon: DeviceIcon?
 
@@ -81,6 +77,7 @@ public enum AudioDevices {
                 name: HAL.name(ofObject: device) ?? uid,
                 hasOutput: hasOutput,
                 hasInput: hasInput,
+                hasOutputVolume: isVolumeSettable(device, scope: kAudioDevicePropertyScopeOutput),
                 icon: HAL.iconPath(ofDevice: device).map(DeviceIcon.file)
                     ?? icon(
                         transportType: HAL.transportType(device),
@@ -139,8 +136,8 @@ public enum AudioDevices {
 
     /// The volume the menu bar and the volume keys change. `nil` when the device has no volume of
     /// its own, as with most displays.
-    public static func volume(_ role: DefaultDeviceRole) -> DeviceVolume? {
-        guard let device = HAL.defaultDevice(role.selector), isVolumeSettable(device, role),
+    public static func volume(_ role: DefaultDeviceRole) -> VolumeSetting? {
+        guard let device = HAL.defaultDevice(role.selector), isVolumeSettable(device, scope: role.scope),
               let level = HAL.read(
                   device,
                   kAudioHardwareServiceDeviceProperty_VirtualMainVolume,
@@ -151,7 +148,7 @@ public enum AudioDevices {
             return nil
         }
         let mute = HAL.read(device, kAudioDevicePropertyMute, scope: role.scope, initial: UInt32(0))
-        return DeviceVolume(level: Double(level), isMuted: (mute ?? 0) != 0)
+        return VolumeSetting(level: Double(level), isMuted: (mute ?? 0) != 0)
     }
 
     public static func setVolume(_ role: DefaultDeviceRole, _ volume: Double) throws {
@@ -174,8 +171,8 @@ public enum AudioDevices {
         return device
     }
 
-    private static func isVolumeSettable(_ device: AudioDeviceID, _ role: DefaultDeviceRole) -> Bool {
-        var address = HAL.address(kAudioHardwareServiceDeviceProperty_VirtualMainVolume, scope: role.scope)
+    private static func isVolumeSettable(_ device: AudioDeviceID, scope: AudioObjectPropertyScope) -> Bool {
+        var address = HAL.address(kAudioHardwareServiceDeviceProperty_VirtualMainVolume, scope: scope)
         var isSettable: DarwinBoolean = false
         return AudioObjectHasProperty(device, &address)
             && AudioObjectIsPropertySettable(device, &address, &isSettable) == noErr

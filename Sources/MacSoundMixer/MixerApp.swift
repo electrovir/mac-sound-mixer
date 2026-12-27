@@ -56,11 +56,11 @@ private struct OutputVolumeIcon: View {
     private static let waves = [0, 0.2, 0.5, 0.8].map { wavesImage($0) }
 
     var body: some View {
-        Image(nsImage: icon(mixer.deviceVolumes[.output]))
+        Image(nsImage: icon(mixer.volume(.output)))
             .accessibilityLabel("Mac Sound Mixer")
     }
 
-    private func icon(_ volume: DeviceVolume?) -> NSImage {
+    private func icon(_ volume: VolumeSetting?) -> NSImage {
         guard let volume else {
             return Self.waves[3]
         }

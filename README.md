@@ -10,6 +10,7 @@ A macOS menu bar app for per-app volume, per-app output devices, and equalizers.
 - Send any app to a different output device while everything else stays on the system output.
 - A 10-band equalizer for all audio, with the same presets as Apple's Music app.
 - Pickers for the system output, input, and sound-effects devices, each with its volume and mute.
+- A volume for outputs that have none of their own, such as most displays.
 - Pin apps to keep them listed while they're quiet or not running.
 - Launch at login.
 
@@ -44,7 +45,7 @@ Your mixer settings should carry over. macOS may ask for System Audio Recording 
 
 An app you haven't changed is never touched. Once you change an app's volume or device, the mixer creates a private tap on that app's processes. The tap mutes the app at its source and hands its audio to a private aggregate device on the chosen output, where its volume and the all-audio equalizer are applied. Once tapped, an app keeps its tap until it goes quiet, even if you set it back to default, because each switch between the app's own path and the tap's path can click. Drift compensation on the aggregate keeps an app in sync when its device runs on a different clock from the system output.
 
-The all-audio equalizer taps the system output's mix, minus this app, apps that already have their own tap (their tap applies the all-audio equalizer itself), and calls. Calls are excluded because tapping call audio has silenced calls in other tap-based mixers.
+The all-audio equalizer, and the volume of an output that has none of its own, tap the system output's mix, minus this app, apps that already have their own tap (their tap applies both itself), and calls. Calls are excluded because tapping call audio has silenced calls in other tap-based mixers.
 
 The taps run in a child process of the app. Core Audio removes a dead process's taps, but if that process died while a tap's audio was running, the tapped app stays silent until it restarts its own audio. So the child stops every tap before it exits: when the app quits, crashes, or is force quit, the child's input pipe closes and it shuts down cleanly, and if the child itself crashes, a signal handler stops the audio first.
 

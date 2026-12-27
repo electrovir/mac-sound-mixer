@@ -197,7 +197,7 @@ private struct DeviceRow: View {
                     onChange: mixer.setAlertVolume,
                     onToggleMute: mixer.toggleAlertMute
                 )
-            } else if let volume = mixer.deviceVolumes[role] {
+            } else if let volume = mixer.volume(role) {
                 VolumeControl(
                     value: volume.level,
                     isMuted: volume.isMuted,
@@ -238,6 +238,10 @@ private struct DeviceRow: View {
             .frame(maxWidth: .infinity)
         }
         ErrorRow(message: mixer.errors[role.rawValue])
+        /** With the equalizer off, the all-audio engine runs only for the output's software volume. */
+        if role == .output, !mixer.settings.masterEqualizer.isActive {
+            ErrorRow(message: mixer.errors[EnginePlan.masterKey])
+        }
     }
 }
 
@@ -353,7 +357,9 @@ private struct EqualizerRow: View {
             }
             .padding(.leading, Column.nameStart)
         }
-        ErrorRow(message: mixer.errors[EnginePlan.masterKey])
+        if settings.isActive {
+            ErrorRow(message: mixer.errors[EnginePlan.masterKey])
+        }
     }
 }
 

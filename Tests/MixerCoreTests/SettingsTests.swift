@@ -8,12 +8,14 @@ struct SettingsTests {
         #expect(try JSONDecoder().decode(AppSettings.self, from: empty) == AppSettings())
         #expect(try JSONDecoder().decode(MixerSettings.self, from: empty) == MixerSettings())
         #expect(try JSONDecoder().decode(EqualizerSettings.self, from: empty) == .flat)
+        #expect(try JSONDecoder().decode(VolumeSetting.self, from: empty) == VolumeSetting())
     }
 
     @Test func volumeIsClampedToTheSlider() {
         #expect(AppSettings(volume: 7).volume == 1)
         #expect(AppSettings(volume: -1).volume == 0)
         #expect(AppSettings(volume: .nan).volume == 1)
+        #expect(VolumeSetting(level: 7).level == 1)
     }
 
     @Test func gainFollowsTheSliderSquared() {
@@ -34,7 +36,8 @@ struct SettingsTests {
             apps: ["music": AppSettings(volume: 0.5, isMuted: true, outputDeviceUID: "headphones")],
             masterEqualizer: EqualizerSettings(isEnabled: true, bandGains: [3, -2]),
             pinnedApps: [AppIdentity(key: "music", name: "Music", bundlePath: "/System/Applications/Music.app")],
-            soundEffectsFollowOutput: true
+            soundEffectsFollowOutput: true,
+            softwareVolumes: ["display": VolumeSetting(level: 0.5, isMuted: true)]
         )
         settings.save(to: defaults)
         #expect(MixerSettings.load(from: defaults) == settings)

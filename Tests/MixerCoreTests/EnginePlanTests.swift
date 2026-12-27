@@ -110,4 +110,62 @@ struct EnginePlanTests {
         #expect(specs["music"]?.equalizer == settings.masterEqualizer)
         #expect(specs["browser"] == nil)
     }
+
+    @Test func softwareVolumeScalesEverythingOnItsDevice() {
+        let settings = MixerSettings(
+            apps: [
+                "music": AppSettings(volume: 0.5),
+                "podcasts": AppSettings(outputDeviceUID: Self.headphones),
+            ],
+            softwareVolumes: [Self.speakers: VolumeSetting(level: 0.5)]
+        )
+        var input = Self.input(
+            [
+                Self.app("music", pids: [5]),
+                Self.app("podcasts", pids: [6]),
+                Self.app("browser", pids: [7]),
+            ],
+            settings
+        )
+        input.softwareVolumeUIDs = [Self.speakers, Self.headphones]
+        let specs = EnginePlan.specs(input)
+        #expect(specs.mapValues(\.gain) == [
+            EnginePlan.masterKey: 0.25,
+            "music": 0.0625,
+            "podcasts": 1,
+        ])
+        #expect(specs[EnginePlan.masterKey]?.source == .deviceExcluding([5, 6]))
+    }
+
+    @Test func softwareVolumeOfAnotherDeviceAddsNoMasterEngine() {
+        var input = Self.input(
+            [Self.app("music", pids: [5])],
+            MixerSettings(softwareVolumes: [Self.headphones: VolumeSetting(isMuted: true)])
+        )
+        input.softwareVolumeUIDs = [Self.speakers, Self.headphones]
+        #expect(EnginePlan.specs(input).isEmpty)
+    }
+
+    @Test func softwareVolumeIsIgnoredOnADeviceWithItsOwnVolume() {
+        let settings = MixerSettings(
+            apps: ["music": AppSettings(volume: 0.5)],
+            softwareVolumes: [Self.speakers: VolumeSetting(level: 0.5)]
+        )
+        #expect(EnginePlan.specs(Self.input([Self.app("music", pids: [5])], settings)).mapValues(\.gain) == [
+            "music": 0.25,
+        ])
+    }
+
+    @Test func fullSoftwareVolumeKeepsTheMasterEngineOnlyWhileKept() {
+        var input = Self.input(
+            [Self.app("music", pids: [5])],
+            MixerSettings(softwareVolumes: [Self.speakers: VolumeSetting()])
+        )
+        input.softwareVolumeUIDs = [Self.speakers]
+        #expect(EnginePlan.specs(input).isEmpty)
+        input.keptKeys = [EnginePlan.masterKey]
+        #expect(EnginePlan.specs(input).mapValues(\.gain) == [
+            EnginePlan.masterKey: 1,
+        ])
+    }
 }
