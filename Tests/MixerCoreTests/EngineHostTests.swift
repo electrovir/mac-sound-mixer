@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import MixerCore
 
@@ -28,5 +29,17 @@ struct EngineHostTests {
         var kind = Self.spec
         kind.source = .deviceExcluding([5])
         #expect([device, generation, kind].allSatisfy { $0.needsRebuild(from: Self.spec) })
+    }
+
+    @Test func dueRetriesBuildAppEnginesBeforeTheAllAudioEngine() {
+        let now = Date()
+        var allAudio = Self.spec
+        allAudio.source = .deviceExcluding([5])
+        let failed = [
+            "all": EngineHost.FailedAttempt(spec: allAudio, retryAt: now),
+            "music": EngineHost.FailedAttempt(spec: Self.spec, retryAt: now.addingTimeInterval(-1)),
+            "later": EngineHost.FailedAttempt(spec: Self.spec, retryAt: now.addingTimeInterval(1)),
+        ]
+        #expect(EngineHost.dueRetries(failed, now: now).map(\.key) == ["music", "all"])
     }
 }

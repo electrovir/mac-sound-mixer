@@ -49,13 +49,21 @@ public final class EngineHost: @unchecked Sendable {
         var appliedSampleRate: Double
     }
 
+    struct FailedAttempt {
+        let spec: EngineSpec
+        let retryAt: Date
+    }
+
+    /** Transient failures (such as a device reconnecting after coreaudiod restarts) are retried. */
+    static let retryDelay: TimeInterval = 5
+
     private let queue = DispatchQueue(label: "com.electrovir.mac-sound-mixer.engines", qos: .userInitiated)
     private let pending = OSAllocatedUnfairLock<[String: EngineSpec]?>(initialState: nil)
     /** Queue only. */
     private var running: [String: Running] = [:]
-    /** Queue only. A spec that failed is not retried until it changes. */
-    private var failed: [String: EngineSpec] = [:]
-    private var sampleRateTimer: DispatchSourceTimer?
+    /** Queue only. A spec that failed is retried after `retryDelay`, or right away if it changes. */
+    private var failed: [String: FailedAttempt] = [:]
+    private var maintenanceTimer: DispatchSourceTimer?
 
     /// Called on the main queue with an error message per engine key, `nil` once it works.
     private let onError: @MainActor @Sendable (String, String?) -> Void
@@ -66,13 +74,14 @@ public final class EngineHost: @unchecked Sendable {
         timer.schedule(deadline: .now() + 1, repeating: 1)
         timer.setEventHandler { [weak self] in
             self?.followSampleRates()
+            self?.retryFailed()
         }
         timer.resume()
-        sampleRateTimer = timer
+        maintenanceTimer = timer
     }
 
     deinit {
-        sampleRateTimer?.cancel()
+        maintenanceTimer?.cancel()
     }
 
     public func apply(_ specs: [String: EngineSpec]) {
@@ -98,6 +107,7 @@ public final class EngineHost: @unchecked Sendable {
                 item.engine.stop()
             }
             running.removeAll()
+            failed.removeAll()
         }
     }
 
@@ -139,11 +149,7 @@ public final class EngineHost: @unchecked Sendable {
             failed[key] = nil
             report(key, nil)
         }
-        /**
-         * An app's own engine has to tap it before the all-audio tap lets it go, or the app plays
-         * unprocessed in between.
-         */
-        for (key, spec) in specs.sorted(by: { !$0.value.source.isDeviceWide && $1.value.source.isDeviceWide }) {
+        for (key, spec) in Self.buildOrder(specs) {
             if var current = running[key], !spec.needsRebuild(from: current.spec) {
                 do {
                     try current.engine.updateSource(spec.source)
@@ -161,7 +167,7 @@ public final class EngineHost: @unchecked Sendable {
                 }
                 continue
             }
-            if failed[key] == spec {
+            if failed[key]?.spec == spec {
                 continue
             }
             rebuild(key, spec)
@@ -185,7 +191,7 @@ public final class EngineHost: @unchecked Sendable {
                 report(key, nil)
             }
         } catch {
-            failed[key] = spec
+            failed[key] = FailedAttempt(spec: spec, retryAt: Date(timeIntervalSinceNow: Self.retryDelay))
             /** An engine left on an old device would keep sending the app there. */
             if let old = running[key], old.spec.deviceUID != spec.deviceUID {
                 old.engine.stop()
@@ -193,6 +199,25 @@ public final class EngineHost: @unchecked Sendable {
             }
             report(key, "\(error)")
         }
+    }
+
+    private func retryFailed() {
+        for (key, spec) in Self.dueRetries(failed, now: Date()) {
+            rebuild(key, spec)
+        }
+    }
+
+    /// An app's own engine has to tap it before the all-audio tap lets it go, or the app plays
+    /// unprocessed in between.
+    static func buildOrder(_ specs: [String: EngineSpec]) -> [(key: String, value: EngineSpec)] {
+        specs.sorted {
+            !$0.value.source.isDeviceWide && $1.value.source.isDeviceWide
+        }
+    }
+
+    /// The failed specs whose retry time has come, in build order.
+    static func dueRetries(_ failed: [String: FailedAttempt], now: Date) -> [(key: String, value: EngineSpec)] {
+        buildOrder(failed.filter { now >= $0.value.retryAt }.mapValues(\.spec))
     }
 
     private static func applyParameters(_ spec: EngineSpec, to engine: TapEngine) -> Double {
