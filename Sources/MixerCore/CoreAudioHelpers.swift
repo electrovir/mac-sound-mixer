@@ -226,6 +226,31 @@ public enum HAL {
         read(device, kAudioDevicePropertyTransportType, initial: UInt32(0)) ?? 0
     }
 
+    /// The running `coreaudiod` pid, read from the kernel process table so it works even if Core
+    /// Audio's own `kAudioHardwarePropertyServiceRestarted` notification was missed.
+    public static func coreAudioDaemonPID() -> pid_t? {
+        var query: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_ALL, 0]
+        var size = 0
+        guard sysctl(&query, UInt32(query.count), nil, &size, nil, 0) == 0, size > 0 else {
+            return nil
+        }
+        let count = size / MemoryLayout<kinfo_proc>.stride
+        var entries = [kinfo_proc](repeating: kinfo_proc(), count: count)
+        guard sysctl(&query, UInt32(query.count), &entries, &size, nil, 0) == 0 else {
+            return nil
+        }
+        /** Any user can start a process named `coreaudiod`; only the real one runs as `_coreaudiod`. */
+        guard let daemonUID = getpwnam("_coreaudiod")?.pointee.pw_uid else {
+            return nil
+        }
+        return entries.prefix(size / MemoryLayout<kinfo_proc>.stride).first { entry in
+            let name = withUnsafeBytes(of: entry.kp_proc.p_comm) { raw -> String in
+                String(decoding: raw.prefix { $0 != 0 }, as: UTF8.self)
+            }
+            return entry.kp_proc.p_stat != SZOMB && entry.kp_eproc.e_ucred.cr_uid == daemonUID && name == "coreaudiod"
+        }?.kp_proc.p_pid
+    }
+
     /// Registers `handler` for changes to `selector` on `object`, delivered on `queue`. Returns a
     /// token whose `remove()` unregisters it. The same block instance is kept for removal: a new
     /// closure would not match the registered one and the removal would silently fail.

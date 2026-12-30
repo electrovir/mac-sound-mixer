@@ -12,6 +12,26 @@ struct AudioScan: Sendable {
     var volumes: [DefaultDeviceRole: VolumeSetting] = [:]
 }
 
+/// Spots a coreaudiod restart by watching its pid, since `kAudioHardwarePropertyServiceRestarted`
+/// can be missed or delayed.
+struct CoreAudioDaemonTracker {
+    private var lastPID: pid_t?
+
+    /// Returns `true` when `coreaudiod` is running under a new pid.
+    mutating func didRestart(pid: pid_t?) -> Bool {
+        guard let pid else {
+            return false
+        }
+        defer {
+            lastPID = pid
+        }
+        guard let lastPID else {
+            return false
+        }
+        return pid != lastPID
+    }
+}
+
 struct SoundEffectsRouting {
     private var lastAttempt: (uid: String, date: Date)?
 
@@ -160,29 +180,13 @@ public final class Mixer: ObservableObject {
     /** A scan that started before the latest device change finished would move the slider back. */
     private var issuedWriteCount = 0
     private var soundEffectsRouting = SoundEffectsRouting()
+    private var daemonTracker = CoreAudioDaemonTracker()
     /** Sound effects have no mute of their own, so muting sets their volume to 0. */
     private var alertVolumeBeforeMute: Double = 1
 
     public init() {
         settings = MixerSettings.load()
-        let system = HAL.systemObject
-        let rescan: @Sendable () -> Void = { [weak self] in
-            DispatchQueue.main.async {
-                self?.scheduleRescan()
-            }
-        }
-        listeners = [
-            HAL.listen(system, kAudioHardwarePropertyProcessObjectList, queue: .main, handler: rescan),
-            HAL.listen(system, kAudioHardwarePropertyDevices, queue: .main, handler: rescan),
-            HAL.listen(system, kAudioHardwarePropertyDefaultOutputDevice, queue: .main, handler: rescan),
-            HAL.listen(system, kAudioHardwarePropertyDefaultInputDevice, queue: .main, handler: rescan),
-            HAL.listen(system, kAudioHardwarePropertyDefaultSystemOutputDevice, queue: .main, handler: rescan),
-            HAL.listen(system, kAudioHardwarePropertyServiceRestarted, queue: .main) { [weak self] in
-                DispatchQueue.main.async {
-                    self?.handleServiceRestart()
-                }
-            },
-        ]
+        installListeners()
         /**
          * `kAudioProcessPropertyIsRunningOutput` sends no notifications, so playing/stopped
          * changes are only seen by polling.
@@ -196,6 +200,26 @@ public final class Mixer: ObservableObject {
         pollTimer = timer
         rescan()
         requestPermissionIfNeeded()
+    }
+
+    private func installListeners() {
+        listeners.forEach {
+            $0.remove()
+        }
+        let system = HAL.systemObject
+        let rescan: @Sendable () -> Void = { [weak self] in
+            DispatchQueue.main.async {
+                self?.scheduleRescan()
+            }
+        }
+        listeners = [
+            HAL.listen(system, kAudioHardwarePropertyProcessObjectList, queue: .main, handler: rescan),
+            HAL.listen(system, kAudioHardwarePropertyDevices, queue: .main, handler: rescan),
+            HAL.listen(system, kAudioHardwarePropertyDefaultOutputDevice, queue: .main, handler: rescan),
+            HAL.listen(system, kAudioHardwarePropertyDefaultInputDevice, queue: .main, handler: rescan),
+            HAL.listen(system, kAudioHardwarePropertyDefaultSystemOutputDevice, queue: .main, handler: rescan),
+            HAL.listen(system, kAudioHardwarePropertyServiceRestarted, queue: .main, handler: rescan),
+        ]
     }
 
     public func appSettings(_ key: String) -> AppSettings {
@@ -364,6 +388,10 @@ public final class Mixer: ObservableObject {
     }
 
     private func rescan() {
+        if daemonTracker.didRestart(pid: HAL.coreAudioDaemonPID()) {
+            handleServiceRestart()
+            return
+        }
         guard !isScanning else {
             isRescanNeeded = true
             return
@@ -385,8 +413,12 @@ public final class Mixer: ObservableObject {
     }
 
     private func handleServiceRestart() {
-        engineProcess.forgetAll()
+        installListeners()
+        engineProcess.restartAfterServiceRestart()
         scanner.forgetIdentities()
+        errors = errors.filter {
+            DefaultDeviceRole(rawValue: $0.key) != nil
+        }
         rescan()
     }
 

@@ -53,11 +53,27 @@ public final class EngineProcess: @unchecked Sendable {
         }
     }
 
-    /// After coreaudiod restarts, every tap and aggregate is already gone. See
-    /// `EngineHost.forgetAll`.
-    public func forgetAll() {
+    /// After coreaudiod restarts, every tap and aggregate is already gone, and the child process's
+    /// own Core Audio client state may be stale. Tell it to forget its objects, close its input so
+    /// it exits without destroying stale ids, and launch a fresh engine process once coreaudiod
+    /// has had a moment to settle.
+    public func restartAfterServiceRestart() {
         queue.async { [self] in
+            guard !isStopped else {
+                return
+            }
+            let oldProcess = process
             send(.forgetAll)
+            try? input?.close()
+            input = nil
+            process = nil
+            queue.asyncAfter(deadline: .now() + 1) { [self] in
+                /** It got `.forgetAll` and lost its input a second ago, so still running means it is stuck. */
+                if let oldProcess, oldProcess.isRunning {
+                    kill(oldProcess.processIdentifier, SIGKILL)
+                }
+                launch()
+            }
         }
     }
 
@@ -77,7 +93,8 @@ public final class EngineProcess: @unchecked Sendable {
     }
 
     private func launch() {
-        guard !isStopped, let executableURL = Bundle.main.executableURL else {
+        /** A crash relaunch and a service-restart relaunch can both be pending; the first one wins. */
+        guard !isStopped, process == nil, let executableURL = Bundle.main.executableURL else {
             return
         }
         let process = Process()

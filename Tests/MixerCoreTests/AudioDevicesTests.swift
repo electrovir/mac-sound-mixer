@@ -52,4 +52,18 @@ struct AudioDevicesTests {
         #expect(AudioDevices.icon(transportType: kAudioDeviceTransportTypeAirPlay, modelUID: nil, hasOutput: true) == .symbol("airplayaudio"))
         #expect(AudioDevices.icon(transportType: kAudioDeviceTransportTypeUSB, modelUID: nil, hasOutput: true) == nil)
     }
+
+    @Test func daemonTrackerSpotsCoreAudioRestarts() {
+        var tracker = CoreAudioDaemonTracker()
+        #expect(tracker.didRestart(pid: nil) == false)
+        #expect(tracker.didRestart(pid: 100) == false)
+        #expect(tracker.didRestart(pid: 100) == false)
+        #expect(tracker.didRestart(pid: nil) == false)
+        #expect(tracker.didRestart(pid: 200) == true)
+        #expect(tracker.didRestart(pid: 200) == false)
+    }
+
+    @Test func coreAudioDaemonPIDFindsRunningDaemon() throws {
+        #expect(try #require(HAL.coreAudioDaemonPID()) > 0)
+    }
 }
