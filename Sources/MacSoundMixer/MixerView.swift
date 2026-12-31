@@ -16,9 +16,13 @@ private enum Column {
 
 struct MixerView: View {
     @EnvironmentObject private var mixer: Mixer
+    @EnvironmentObject private var updater: Updater
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
+            if let update = updater.availableUpdate {
+                UpdateBanner(update: update)
+            }
             if mixer.permission != .authorized {
                 PermissionBanner()
             }
@@ -47,6 +51,10 @@ struct MixerView: View {
             HStack {
                 LaunchAtLoginToggle()
                 Spacer()
+                if let version = updater.currentVersion {
+                    Text("v\(version)")
+                        .foregroundStyle(.secondary)
+                }
                 Button("Quit") {
                     NSApp.terminate(nil)
                 }
@@ -171,6 +179,43 @@ private struct PermissionBanner: View {
         .padding(8)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.yellow.opacity(0.2), in: RoundedRectangle(cornerRadius: 6))
+    }
+}
+
+private struct UpdateBanner: View {
+    @EnvironmentObject private var updater: Updater
+    let update: AvailableUpdate
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Mac Sound Mixer \(update.version) is available.")
+            HStack {
+                if updater.canInstall {
+                    Button(updater.isInstalling ? "Updating…" : "Update") {
+                        Task {
+                            if await updater.install() {
+                                NSApp.terminate(nil)
+                            }
+                        }
+                    }
+                    .disabled(updater.isInstalling)
+                } else {
+                    /** Translocated or in a read-only folder, so the app can't replace itself. */
+                    Button("Download") {
+                        NSWorkspace.shared.open(update.pageURL)
+                    }
+                }
+            }
+            if let error = updater.installError {
+                Text(error)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.blue.opacity(0.15), in: RoundedRectangle(cornerRadius: 6))
     }
 }
 

@@ -5,9 +5,11 @@ import SwiftUI
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let mixer = Mixer()
+    let updater = Updater()
     private var logTimer: Timer?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        updater.start()
         guard CommandLine.arguments.contains(EngineProcess.logArgument) else {
             return
         }
@@ -39,6 +41,7 @@ struct MixerApp: App {
         MenuBarExtra {
             MixerView()
                 .environmentObject(delegate.mixer)
+                .environmentObject(delegate.updater)
         } label: {
             OutputVolumeIcon(mixer: delegate.mixer)
         }

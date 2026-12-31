@@ -32,14 +32,16 @@ To uninstall, click Quit in the mixer and move the app to the Trash. Every app p
 
 ## Update
 
-Mac Sound Mixer doesn't check for updates or install them automatically.
+Mac Sound Mixer checks GitHub for a new release when it starts and once a day after that. When one is out, the mixer shows an Update button. Click it to download the new version, replace the app, and reopen it.
+
+If the app can't replace itself, for example because it runs from a folder you can't write to, the button says Download and opens the release page instead. Then update by hand:
 
 1. Download `Mac-Sound-Mixer.zip` from the [latest release](https://github.com/electrovir/mac-sound-mixer/releases/latest) and unzip it if needed.
 2. Click Quit in the mixer.
 3. Drag the new `Mac Sound Mixer.app` into `/Applications` and choose Replace.
 4. Open the app again. If macOS blocks it, follow the [setup instructions](#install-and-set-up) above.
 
-Your mixer settings should carry over. macOS may ask for System Audio Recording permission again.
+Your mixer settings carry over either way. macOS may ask for System Audio Recording permission again after an update, because every build has a new ad-hoc signature.
 
 ## How it works
 
